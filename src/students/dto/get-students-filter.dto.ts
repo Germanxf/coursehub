@@ -7,12 +7,15 @@ import {
   Max,
   Min,
 } from 'class-validator';
+import { ApiPropertyOptional } from '@nestjs/swagger';
 
 export class GetStudentsFilterDto {
+  @ApiPropertyOptional({ example: 'Ingeniería de Software' })
   @IsString()
   @IsOptional()
   career?: string;
 
+  @ApiPropertyOptional({ example: 4, minimum: 1, maximum: 10 })
   @Type(() => Number)
   @IsInt()
   @Min(1)
@@ -20,6 +23,7 @@ export class GetStudentsFilterDto {
   @IsOptional()
   semester?: number;
 
+  @ApiPropertyOptional({ example: true })
   @Transform(({ value }) => {
     if (value === 'true' || value === true) return true;
     if (value === 'false' || value === false) return false;

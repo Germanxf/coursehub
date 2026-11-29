@@ -1,5 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import {
+  INestApplication,
+  ValidationPipe,
+  VersioningType,
+} from '@nestjs/common';
 import request from 'supertest';
 import { AppModule } from './../src/app.module.js';
 
@@ -12,6 +16,7 @@ describe('EnrollmentsModule (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
+    app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
     app.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,
@@ -30,7 +35,7 @@ describe('EnrollmentsModule (e2e)', () => {
     it('debe registrar una matrícula válida exitosamente (201)', async () => {
       // Estudiante 1 (Ana García, activa) en Curso 1 (NestJS Fundamentals)
       const response = await request(app.getHttpServer())
-        .post('/enrollments')
+        .post('/v1/enrollments')
         .send({ studentId: 1, courseId: 1 })
         .expect(201);
 
@@ -43,7 +48,7 @@ describe('EnrollmentsModule (e2e)', () => {
     it('debe rechazar la matrícula si el estudiante está inactivo (400)', async () => {
       // Estudiante 2 (Carlos López) se encuentra inactivo (isActive: false)
       const response = await request(app.getHttpServer())
-        .post('/enrollments')
+        .post('/v1/enrollments')
         .send({ studentId: 2, courseId: 1 })
         .expect(400);
 
@@ -53,13 +58,13 @@ describe('EnrollmentsModule (e2e)', () => {
     it('debe rechazar la matrícula si ya existe la combinación studentId y courseId (409)', async () => {
       // Matricular por primera vez
       await request(app.getHttpServer())
-        .post('/enrollments')
+        .post('/v1/enrollments')
         .send({ studentId: 1, courseId: 1 })
         .expect(201);
 
       // Intentar matricular nuevamente
       const response = await request(app.getHttpServer())
-        .post('/enrollments')
+        .post('/v1/enrollments')
         .send({ studentId: 1, courseId: 1 })
         .expect(409);
 
@@ -68,7 +73,7 @@ describe('EnrollmentsModule (e2e)', () => {
 
     it('debe rechazar la matrícula si el estudiante no existe (404)', async () => {
       const response = await request(app.getHttpServer())
-        .post('/enrollments')
+        .post('/v1/enrollments')
         .send({ studentId: 999, courseId: 1 })
         .expect(404);
 
@@ -77,7 +82,7 @@ describe('EnrollmentsModule (e2e)', () => {
 
     it('debe rechazar la matrícula si el curso no existe (404)', async () => {
       const response = await request(app.getHttpServer())
-        .post('/enrollments')
+        .post('/v1/enrollments')
         .send({ studentId: 1, courseId: 999 })
         .expect(404);
 
@@ -86,12 +91,12 @@ describe('EnrollmentsModule (e2e)', () => {
 
     it('debe validar el DTO y rechazar datos inválidos o extra (400)', async () => {
       await request(app.getHttpServer())
-        .post('/enrollments')
+        .post('/v1/enrollments')
         .send({ studentId: -5, courseId: 'invalido' })
         .expect(400);
 
       await request(app.getHttpServer())
-        .post('/enrollments')
+        .post('/v1/enrollments')
         .send({ studentId: 1, courseId: 1, extraProp: 'no permitida' })
         .expect(400);
     });
@@ -101,21 +106,21 @@ describe('EnrollmentsModule (e2e)', () => {
     beforeEach(async () => {
       // Matricular estudiante 1 en curso 1 y curso 2, estudiante 3 en curso 1
       await request(app.getHttpServer())
-        .post('/enrollments')
+        .post('/v1/enrollments')
         .send({ studentId: 1, courseId: 1 });
 
       await request(app.getHttpServer())
-        .post('/enrollments')
+        .post('/v1/enrollments')
         .send({ studentId: 1, courseId: 2 });
 
       await request(app.getHttpServer())
-        .post('/enrollments')
+        .post('/v1/enrollments')
         .send({ studentId: 3, courseId: 1 });
     });
 
     it('debe listar todas las matrículas', async () => {
       const response = await request(app.getHttpServer())
-        .get('/enrollments')
+        .get('/v1/enrollments')
         .expect(200);
 
       expect(Array.isArray(response.body)).toBe(true);
@@ -124,7 +129,7 @@ describe('EnrollmentsModule (e2e)', () => {
 
     it('debe filtrar por studentId', async () => {
       const response = await request(app.getHttpServer())
-        .get('/enrollments?studentId=1')
+        .get('/v1/enrollments?studentId=1')
         .expect(200);
 
       expect(response.body.length).toBe(2);
@@ -133,7 +138,7 @@ describe('EnrollmentsModule (e2e)', () => {
 
     it('debe filtrar por courseId', async () => {
       const response = await request(app.getHttpServer())
-        .get('/enrollments?courseId=2')
+        .get('/v1/enrollments?courseId=2')
         .expect(200);
 
       expect(response.body.length).toBe(1);
@@ -143,7 +148,7 @@ describe('EnrollmentsModule (e2e)', () => {
 
     it('debe filtrar de manera combinada por studentId y courseId', async () => {
       const response = await request(app.getHttpServer())
-        .get('/enrollments?studentId=3&courseId=1')
+        .get('/v1/enrollments?studentId=3&courseId=1')
         .expect(200);
 
       expect(response.body.length).toBe(1);
@@ -155,11 +160,11 @@ describe('EnrollmentsModule (e2e)', () => {
   describe('GET /enrollments/:id', () => {
     it('debe obtener una matrícula existente por su ID', async () => {
       const created = await request(app.getHttpServer())
-        .post('/enrollments')
+        .post('/v1/enrollments')
         .send({ studentId: 1, courseId: 1 });
 
       const response = await request(app.getHttpServer())
-        .get(`/enrollments/${created.body.id}`)
+        .get(`/v1/enrollments/${created.body.id}`)
         .expect(200);
 
       expect(response.body.id).toBe(created.body.id);
@@ -169,13 +174,13 @@ describe('EnrollmentsModule (e2e)', () => {
 
     it('debe retornar 404 si la matrícula no existe', async () => {
       await request(app.getHttpServer())
-        .get('/enrollments/999')
+        .get('/v1/enrollments/999')
         .expect(404);
     });
 
     it('debe retornar 400 si el parámetro id es inválido (ParseIdPipe)', async () => {
       await request(app.getHttpServer())
-        .get('/enrollments/abc')
+        .get('/v1/enrollments/abc')
         .expect(400);
     });
   });
@@ -183,15 +188,15 @@ describe('EnrollmentsModule (e2e)', () => {
   describe('GET /students/:studentId/enrollments', () => {
     it('debe obtener las matrículas de un estudiante específico', async () => {
       await request(app.getHttpServer())
-        .post('/enrollments')
+        .post('/v1/enrollments')
         .send({ studentId: 1, courseId: 1 });
 
       await request(app.getHttpServer())
-        .post('/enrollments')
+        .post('/v1/enrollments')
         .send({ studentId: 1, courseId: 2 });
 
       const response = await request(app.getHttpServer())
-        .get('/students/1/enrollments')
+        .get('/v1/students/1/enrollments')
         .expect(200);
 
       expect(response.body.length).toBe(2);
@@ -200,7 +205,7 @@ describe('EnrollmentsModule (e2e)', () => {
 
     it('debe retornar 404 si el estudiante no existe', async () => {
       await request(app.getHttpServer())
-        .get('/students/999/enrollments')
+        .get('/v1/students/999/enrollments')
         .expect(404);
     });
   });
@@ -208,15 +213,15 @@ describe('EnrollmentsModule (e2e)', () => {
   describe('GET /courses/:courseId/enrollments', () => {
     it('debe obtener las matrículas de un curso específico', async () => {
       await request(app.getHttpServer())
-        .post('/enrollments')
+        .post('/v1/enrollments')
         .send({ studentId: 1, courseId: 1 });
 
       await request(app.getHttpServer())
-        .post('/enrollments')
+        .post('/v1/enrollments')
         .send({ studentId: 3, courseId: 1 });
 
       const response = await request(app.getHttpServer())
-        .get('/courses/1/enrollments')
+        .get('/v1/courses/1/enrollments')
         .expect(200);
 
       expect(response.body.length).toBe(2);
@@ -225,7 +230,7 @@ describe('EnrollmentsModule (e2e)', () => {
 
     it('debe retornar 404 si el curso no existe', async () => {
       await request(app.getHttpServer())
-        .get('/courses/999/enrollments')
+        .get('/v1/courses/999/enrollments')
         .expect(404);
     });
   });
@@ -233,30 +238,30 @@ describe('EnrollmentsModule (e2e)', () => {
   describe('DELETE /enrollments/:id', () => {
     it('debe cancelar una matrícula existente exitosamente (200)', async () => {
       const created = await request(app.getHttpServer())
-        .post('/enrollments')
+        .post('/v1/enrollments')
         .send({ studentId: 1, courseId: 1 });
 
       const response = await request(app.getHttpServer())
-        .delete(`/enrollments/${created.body.id}`)
+        .delete(`/v1/enrollments/${created.body.id}`)
         .expect(200);
 
       expect(response.body.id).toBe(created.body.id);
 
       // Verificar que ya no existe
       await request(app.getHttpServer())
-        .get(`/enrollments/${created.body.id}`)
+        .get(`/v1/enrollments/${created.body.id}`)
         .expect(404);
     });
 
     it('debe retornar 404 si la matrícula a cancelar no existe', async () => {
       await request(app.getHttpServer())
-        .delete('/enrollments/999')
+        .delete('/v1/enrollments/999')
         .expect(404);
     });
 
     it('debe retornar 400 si el parámetro ID no es válido (ParseIdPipe)', async () => {
       await request(app.getHttpServer())
-        .delete('/enrollments/no-valido')
+        .delete('/v1/enrollments/no-valido')
         .expect(400);
     });
   });

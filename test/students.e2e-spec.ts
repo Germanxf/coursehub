@@ -1,5 +1,9 @@
 import { Test, TestingModule } from '@nestjs/testing';
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import {
+  INestApplication,
+  ValidationPipe,
+  VersioningType,
+} from '@nestjs/common';
 import request from 'supertest';
 import { AppModule } from './../src/app.module.js';
 
@@ -12,6 +16,7 @@ describe('StudentsModule (e2e)', () => {
     }).compile();
 
     app = moduleFixture.createNestApplication();
+    app.enableVersioning({ type: VersioningType.URI, defaultVersion: '1' });
     app.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,
@@ -29,7 +34,7 @@ describe('StudentsModule (e2e)', () => {
   describe('GET /students', () => {
     it('debe listar todos los estudiantes iniciales', async () => {
       const response = await request(app.getHttpServer())
-        .get('/students')
+        .get('/v1/students')
         .expect(200);
 
       expect(Array.isArray(response.body)).toBe(true);
@@ -38,7 +43,7 @@ describe('StudentsModule (e2e)', () => {
 
     it('debe filtrar por carrera', async () => {
       const response = await request(app.getHttpServer())
-        .get('/students?career=Medicina')
+        .get('/v1/students?career=Medicina')
         .expect(200);
 
       expect(response.body.length).toBe(1);
@@ -47,7 +52,7 @@ describe('StudentsModule (e2e)', () => {
 
     it('debe filtrar por semestre', async () => {
       const response = await request(app.getHttpServer())
-        .get('/students?semester=4')
+        .get('/v1/students?semester=4')
         .expect(200);
 
       expect(response.body.length).toBe(1);
@@ -56,7 +61,7 @@ describe('StudentsModule (e2e)', () => {
 
     it('debe filtrar por isActive', async () => {
       const response = await request(app.getHttpServer())
-        .get('/students?isActive=false')
+        .get('/v1/students?isActive=false')
         .expect(200);
 
       expect(response.body.length).toBe(1);
@@ -65,7 +70,7 @@ describe('StudentsModule (e2e)', () => {
 
     it('debe soportar filtros combinados', async () => {
       const response = await request(app.getHttpServer())
-        .get('/students?career=Ingeniería de Sistemas&semester=4&isActive=true')
+        .get('/v1/students?career=Ingeniería de Sistemas&semester=4&isActive=true')
         .expect(200);
 
       expect(response.body.length).toBe(1);
@@ -76,7 +81,7 @@ describe('StudentsModule (e2e)', () => {
   describe('GET /students/:id', () => {
     it('debe obtener un estudiante existente por su id', async () => {
       const response = await request(app.getHttpServer())
-        .get('/students/1')
+        .get('/v1/students/1')
         .expect(200);
 
       expect(response.body.id).toBe(1);
@@ -85,7 +90,7 @@ describe('StudentsModule (e2e)', () => {
 
     it('debe retornar 404 si el estudiante no existe', async () => {
       const response = await request(app.getHttpServer())
-        .get('/students/999')
+        .get('/v1/students/999')
         .expect(404);
 
       expect(response.body.message).toContain('no encontrado');
@@ -93,7 +98,7 @@ describe('StudentsModule (e2e)', () => {
 
     it('debe retornar 400 si el parámetro id no es un entero positivo (ParseIdPipe)', async () => {
       const response = await request(app.getHttpServer())
-        .get('/students/invalido')
+        .get('/v1/students/invalido')
         .expect(400);
 
       expect(response.body.message).toContain('no es válido');
@@ -112,7 +117,7 @@ describe('StudentsModule (e2e)', () => {
       };
 
       const response = await request(app.getHttpServer())
-        .post('/students')
+        .post('/v1/students')
         .send(newStudentData)
         .expect(201);
 
@@ -130,7 +135,7 @@ describe('StudentsModule (e2e)', () => {
       };
 
       const response = await request(app.getHttpServer())
-        .post('/students')
+        .post('/v1/students')
         .send(duplicateStudent)
         .expect(409);
 
@@ -147,7 +152,7 @@ describe('StudentsModule (e2e)', () => {
       };
 
       await request(app.getHttpServer())
-        .post('/students')
+        .post('/v1/students')
         .send(invalidSemester)
         .expect(400);
     });
@@ -163,7 +168,7 @@ describe('StudentsModule (e2e)', () => {
       };
 
       await request(app.getHttpServer())
-        .post('/students')
+        .post('/v1/students')
         .send(withId)
         .expect(400);
     });
@@ -177,7 +182,7 @@ describe('StudentsModule (e2e)', () => {
       };
 
       const response = await request(app.getHttpServer())
-        .patch('/students/1')
+        .patch('/v1/students/1')
         .send(updateData)
         .expect(200);
 
@@ -193,14 +198,14 @@ describe('StudentsModule (e2e)', () => {
       };
 
       await request(app.getHttpServer())
-        .patch('/students/1')
+        .patch('/v1/students/1')
         .send(updateEmail)
         .expect(409);
     });
 
     it('debe retornar 404 si el estudiante a modificar no existe', async () => {
       await request(app.getHttpServer())
-        .patch('/students/999')
+        .patch('/v1/students/999')
         .send({ name: 'Desconocido' })
         .expect(404);
     });
@@ -209,7 +214,7 @@ describe('StudentsModule (e2e)', () => {
   describe('PATCH /students/:id/status', () => {
     it('debe cambiar exclusivamente el estado activo/inactivo', async () => {
       const response = await request(app.getHttpServer())
-        .patch('/students/2/status')
+        .patch('/v1/students/2/status')
         .send({ isActive: true })
         .expect(200);
 
@@ -222,7 +227,7 @@ describe('StudentsModule (e2e)', () => {
     it('debe rechazar la eliminación si el estudiante está inactivo (400)', async () => {
       // Carlos López (id: 2) empieza inactivo (isActive: false)
       const response = await request(app.getHttpServer())
-        .delete('/students/2')
+        .delete('/v1/students/2')
         .expect(400);
 
       expect(response.body.message).toContain('inactivo');
@@ -231,17 +236,17 @@ describe('StudentsModule (e2e)', () => {
     it('debe eliminar un estudiante si está activo', async () => {
       // Ana García (id: 1) está activa
       const response = await request(app.getHttpServer())
-        .delete('/students/1')
+        .delete('/v1/students/1')
         .expect(200);
 
       expect(response.body.id).toBe(1);
 
       // Verificamos que ya no existe
-      await request(app.getHttpServer()).get('/students/1').expect(404);
+      await request(app.getHttpServer()).get('/v1/students/1').expect(404);
     });
 
     it('debe retornar 404 si se intenta eliminar un estudiante inexistente', async () => {
-      await request(app.getHttpServer()).delete('/students/999').expect(404);
+      await request(app.getHttpServer()).delete('/v1/students/999').expect(404);
     });
   });
 });

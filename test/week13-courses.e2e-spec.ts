@@ -1,5 +1,6 @@
-import { INestApplication, ValidationPipe } from '@nestjs/common';
+import { INestApplication, ValidationPipe, VersioningType } from '@nestjs/common';
 import { JwtModule, JwtService } from '@nestjs/jwt';
+import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { Test } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import request from 'supertest';
@@ -43,6 +44,7 @@ describe('Courses HTTP (week 13 e2e)', () => {
     }).compile();
 
     app = moduleRef.createNestApplication();
+    app.enableVersioning({ type: VersioningType.URI });
     app.useGlobalPipes(
       new ValidationPipe({
         whitelist: true,
@@ -60,7 +62,7 @@ describe('Courses HTTP (week 13 e2e)', () => {
 
   it('serves an empty course collection over HTTP with isolated persistence', async () => {
     const response = await request(app.getHttpServer())
-      .get('/courses')
+      .get('/v1/courses')
       .expect(200);
 
     expect(response.body).toEqual({
@@ -71,7 +73,7 @@ describe('Courses HTTP (week 13 e2e)', () => {
 
   it('rejects a course write without a bearer token', async () => {
     await request(app.getHttpServer())
-      .post('/courses')
+      .post('/v1/courses')
       .send({ title: 'NestJS avanzado', level: 'avanzado' })
       .expect(401);
 
@@ -79,7 +81,7 @@ describe('Courses HTTP (week 13 e2e)', () => {
 
   it('rejects an invalid bearer token', async () => {
     await request(app.getHttpServer())
-      .post('/courses')
+      .post('/v1/courses')
       .set('Authorization', 'Bearer invalid-token')
       .send({ title: 'NestJS avanzado', level: 'avanzado' })
       .expect(401);
@@ -93,7 +95,7 @@ describe('Courses HTTP (week 13 e2e)', () => {
     });
 
     await request(app.getHttpServer())
-      .post('/courses')
+      .post('/v1/courses')
       .set('Authorization', `Bearer ${token}`)
       .send({ title: '', level: 'expert' })
       .expect(400);
@@ -107,7 +109,7 @@ describe('Courses HTTP (week 13 e2e)', () => {
     });
 
     const response = await request(app.getHttpServer())
-      .post('/courses')
+      .post('/v1/courses')
       .set('Authorization', `Bearer ${token}`)
       .send({ title: 'NestJS avanzado', level: 'avanzado' })
       .expect(201);
@@ -119,9 +121,31 @@ describe('Courses HTTP (week 13 e2e)', () => {
     });
 
     const listResponse = await request(app.getHttpServer())
-      .get('/courses')
+      .get('/v1/courses')
       .expect(200);
 
     expect(listResponse.body.items).toEqual([response.body]);
+  });
+
+  it('documents the versioned route, bearer security and authorization responses', () => {
+    const config = new DocumentBuilder()
+      .setTitle('CourseHub API')
+      .setVersion('1.0')
+      .addBearerAuth(
+        { type: 'http', scheme: 'bearer', bearerFormat: 'JWT' },
+        'bearer',
+      )
+      .build();
+    const document = SwaggerModule.createDocument(app, config);
+    const createCourse = document.paths['/v1/courses']?.post;
+
+    expect(document.paths['/v1/courses']?.get).toBeDefined();
+    expect(document.paths['/courses']).toBeUndefined();
+    expect(document.components?.schemas).toHaveProperty('CreateCourseDto');
+    expect(document.components?.schemas).toHaveProperty('CoursesPageDto');
+    expect(document.components?.schemas).toHaveProperty('Course');
+    expect(createCourse?.security).toEqual([{ bearer: [] }]);
+    expect(createCourse?.responses).toHaveProperty('401');
+    expect(createCourse?.responses).toHaveProperty('403');
   });
 });

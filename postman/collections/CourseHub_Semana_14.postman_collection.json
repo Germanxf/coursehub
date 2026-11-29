@@ -1,0 +1,179 @@
+{
+  "info": {
+    "name": "CourseHub API - Semana 14 (v1)",
+    "description": "Flujo integrador de contrato OpenAPI y cliente: registro, login, lectura, escritura protegida y manejo de 401. Variables sensibles se generan durante la ejecución y no se guardan en la colección.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:3000", "type": "string" },
+    { "key": "testEmail", "value": "", "type": "string" },
+    { "key": "testPassword", "value": "", "type": "string" },
+    { "key": "accessToken", "value": "", "type": "string" },
+    { "key": "runId", "value": "", "type": "string" },
+    { "key": "courseId", "value": "", "type": "string" }
+  ],
+  "item": [
+    {
+      "name": "1. Registro local (201)",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const runId = `${Date.now()}-${Math.floor(Math.random() * 100000)}`;",
+              "pm.collectionVariables.set('runId', runId);",
+              "pm.collectionVariables.set('testEmail', `week14.${runId}@example.test`);",
+              "pm.collectionVariables.set('testPassword', `Local-${runId}-Aa9!`);",
+              "pm.collectionVariables.set('accessToken', '');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('registro responde 201', () => pm.response.to.have.status(201));",
+              "pm.test('devuelve una identidad sin hash de contraseña', () => { const body = pm.response.json(); pm.expect(body).to.have.property('id'); pm.expect(body).to.have.property('email', pm.collectionVariables.get('testEmail')); pm.expect(body).not.to.have.property('passwordHash'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/v1/auth/register"
+      }
+    },
+    {
+      "name": "2. Inicio de sesión (200 y guarda JWT)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('login responde 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('login entrega accessToken', () => pm.expect(body.accessToken).to.be.a('string').and.not.empty);",
+              "pm.collectionVariables.set('accessToken', body.accessToken);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"{{testPassword}}\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/v1/auth/login"
+      }
+    },
+    {
+      "name": "3. Leer cursos paginados (200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('lectura responde 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('cumple respuesta paginada', () => { pm.expect(body.items).to.be.an('array'); pm.expect(body.meta).to.be.an('object'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/v1/courses?page=1&limit=5"
+      }
+    },
+    {
+      "name": "4. Crear curso protegido (201)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('escritura protegida responde 201', () => pm.response.to.have.status(201));",
+              "const body = pm.response.json();",
+              "pm.test('devuelve el recurso creado', () => { pm.expect(body).to.have.property('id'); pm.expect(body.title).to.include(pm.collectionVariables.get('runId')); });",
+              "pm.collectionVariables.set('courseId', body.id);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "auth": { "type": "bearer", "bearer": [{ "key": "token", "value": "{{accessToken}}", "type": "string" }] },
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"CourseHub {{runId}}\",\n  \"level\": \"principiante\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/v1/courses"
+      }
+    },
+    {
+      "name": "5. Rechazo de escritura sin token (401)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('cliente recibe 401 sin token', () => pm.response.to.have.status(401));",
+              "pm.test('respuesta de error no revela detalles internos', () => { const body = pm.response.json(); pm.expect(body.statusCode).to.eql(401); pm.expect(body.error).to.be.a('string'); pm.expect(body).not.to.have.property('stack'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "auth": { "type": "noauth" },
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"title\": \"Sin token {{runId}}\",\n  \"level\": \"principiante\"\n}",
+          "options": { "raw": { "language": "json" } }
+        },
+        "url": "{{baseUrl}}/v1/courses"
+      }
+    },
+    {
+      "name": "6. Consultar contrato OpenAPI (200)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('OpenAPI responde 200', () => pm.response.to.have.status(200));",
+              "const doc = pm.response.json();",
+              "pm.test('todas las rutas API están versionadas y protegidas donde corresponde', () => { const paths = Object.keys(doc.paths); pm.expect(paths).to.include('/v1/courses', '/v1/auth/register', '/v1/auth/login', '/v1/students', '/v1/enrollments'); pm.expect(paths.every(path => path === '/v1' || path.startsWith('/v1/'))).to.eql(true); pm.expect(doc.components.securitySchemes).to.have.property('bearer'); pm.expect(doc.paths['/v1/courses'].post.security).to.deep.include({ bearer: [] }); });",
+              "pm.test('OpenAPI publica DTO y errores de autorización', () => { pm.expect(doc.components.schemas).to.have.property('CreateCourseDto'); pm.expect(doc.components.schemas).to.have.property('CreateStudentDto'); pm.expect(doc.components.schemas).to.have.property('CreateEnrollmentDto'); pm.expect(doc.paths['/v1/courses'].post.responses).to.have.property('401'); pm.expect(doc.paths['/v1/courses'].post.responses).to.have.property('403'); });"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/docs-json"
+      }
+    }
+  ]
+}

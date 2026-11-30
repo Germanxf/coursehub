@@ -1,4 +1,4 @@
-import { ArgumentsHost, BadRequestException } from '@nestjs/common';
+import { ArgumentsHost, BadRequestException, Logger } from '@nestjs/common';
 import { vi } from 'vitest';
 import { HttpErrorFilter } from './http-error.filter.js';
 
@@ -33,7 +33,11 @@ describe('HttpErrorFilter', () => {
     );
   });
 
-  it('does not expose unexpected error details', () => {
+  it('logs unexpected errors without exposing their details', () => {
+    const loggerError = vi
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+
     filter.catch(new Error('database password leaked'), host);
 
     expect(response.status).toHaveBeenCalledWith(500);
@@ -44,5 +48,7 @@ describe('HttpErrorFilter', () => {
         error: 'Internal Server Error',
       }),
     );
+    expect(loggerError).toHaveBeenCalledWith(expect.stringContaining('database password leaked'));
+    loggerError.mockRestore();
   });
 });

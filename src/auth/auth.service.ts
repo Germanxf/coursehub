@@ -5,6 +5,7 @@ import { RegisterDto } from './dto/register.dto.js';
 import { LoginDto } from './dto/login.dto.js';
 import { UsersService } from '../users/users.service.js';
 import { JwtPayload } from './types/jwt-payload.type.js';
+import { UserRole } from './roles/user-role.enum.js';
 
 @Injectable()
 export class AuthService {
@@ -23,7 +24,12 @@ export class AuthService {
       throw new UnauthorizedException('Invalid credentials');
     }
 
-    return { id: user.id, email: user.email, createdAt: user.createdAt };
+    return {
+      id: user.id,
+      email: user.email,
+      role: user.role ?? UserRole.STUDENT,
+      createdAt: user.createdAt,
+    };
   }
 
   async register(dto: RegisterDto) {
@@ -32,13 +38,18 @@ export class AuthService {
     return {
       id: user.id,
       email: user.email,
+      role: user.role ?? UserRole.STUDENT,
       createdAt: user.createdAt,
     };
   }
 
   async login(dto: LoginDto) {
     const user = await this.validateCredentials(dto.email, dto.password);
-    const payload: JwtPayload = { sub: user.id, email: user.email };
+    const payload: JwtPayload = {
+      sub: user.id,
+      email: user.email,
+      role: user.role,
+    };
     return {
       accessToken: await this.jwtService.signAsync(payload),
       user,

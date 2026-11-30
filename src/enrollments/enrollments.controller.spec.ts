@@ -2,6 +2,8 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { vi } from 'vitest';
 import { EnrollmentsController } from './enrollments.controller.js';
 import { EnrollmentsService } from './enrollments.service.js';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
+import { RolesGuard } from '../auth/roles/roles.guard.js';
 
 describe('EnrollmentsController', () => {
   let controller: EnrollmentsController;
@@ -17,7 +19,7 @@ describe('EnrollmentsController', () => {
   };
 
   beforeEach(async () => {
-    const module: TestingModule = await Test.createTestingModule({
+    const builder = Test.createTestingModule({
       controllers: [EnrollmentsController],
       providers: [
         {
@@ -25,7 +27,13 @@ describe('EnrollmentsController', () => {
           useValue: mockEnrollmentsService,
         },
       ],
-    }).compile();
+    });
+    const module: TestingModule = await builder
+      .overrideGuard(JwtAuthGuard)
+      .useValue({ canActivate: vi.fn(() => true) })
+      .overrideGuard(RolesGuard)
+      .useValue({ canActivate: vi.fn(() => true) })
+      .compile();
 
     controller = module.get<EnrollmentsController>(EnrollmentsController);
     service = module.get<EnrollmentsService>(EnrollmentsService);

@@ -342,9 +342,9 @@ GET /enrollments?search=registroinexistente
 | **App** | `GET` | `/` | Estado general de la API | N/A | `200 OK` | - |
 | **Courses** | `GET` | `/courses` | Listar cursos paginados | Query: `level`, `page`, `limit`, `sortBy`, `order` | `200 OK` | `400` |
 | **Courses** | `GET` | `/courses/:id` | Obtener curso por ID | Param: `id` | `200 OK` | `404` |
-| **Courses** | `POST` | `/courses` | Crear nuevo curso | Body: `CreateCourseDto` (`title`, `level`) | `201 Created` | `400` |
-| **Courses** | `PATCH` | `/courses/:id` | Modificar curso | Param: `id`, Body: `UpdateCourseDto` | `200 OK` | `400, 404` |
-| **Courses** | `DELETE` | `/courses/:id` | Eliminar curso | Param: `id` | `200 OK` | `404` |
+| **Courses** | `POST` | `/courses` | Crear nuevo curso | Bearer JWT y Body: `CreateCourseDto` (`title`, `level`) | `201 Created` | `400, 401` |
+| **Courses** | `PATCH` | `/courses/:id` | Modificar curso | Bearer JWT, Param: `id`, Body: `UpdateCourseDto` | `200 OK` | `400, 401, 404` |
+| **Courses** | `DELETE` | `/courses/:id` | Eliminar curso | Bearer JWT y Param: `id` | `200 OK` | `401, 404` |
 | **Students** | `GET` | `/students` | Listar estudiantes | Query: `career`, `semester`, `isActive` | `200 OK` | `400` |
 | **Students** | `GET` | `/students/:id` | Obtener estudiante por ID | Param: `id` (ParseIdPipe) | `200 OK` | `400, 404` |
 | **Students** | `POST` | `/students` | Registrar estudiante | Body: `CreateStudentDto` | `201 Created` | `400, 409` |
@@ -373,5 +373,48 @@ npm run test
 npm test -- update-course
 npm test -- courses.controller
 npm run test:cov
+npm run test:e2e:week13
 npm run lint
 ```
+
+La prueba e2e de Semana 13 crea una aplicación Nest real y envía solicitudes HTTP con Supertest. Verifica `GET /courses`, el `401` al intentar crear un curso sin token, el rechazo de un token inválido y la creación con un JWT de prueba válido. TypeORM usa `sql.js` en memoria y crea una base nueva por caso; se prueban los repositorios reales sin credenciales ni datos de PostgreSQL.
+
+El workflow `.github/workflows/quality.yml` ejecuta `npm ci`, lint, pruebas unitarias, la suite e2e aislada y build en `push` y `pull_request`; en solicitudes de cambio revisa también las dependencias.
+
+Los e2e anteriores en `test/*.e2e-spec.ts` requieren datos iniciales en una base local. Para CI se ejecuta específicamente `npm run test:e2e:week13`, que es reproducible en un checkout limpio.
+
+## Etapa 3: Autorización, calidad y documentación
+
+### Roles y reglas de acceso
+
+La API usa los roles `student` y `teacher`. El registro público siempre asigna `student`; el cliente no puede enviar ni elegir un rol. Las lecturas de cursos permanecen públicas. Crear, actualizar o eliminar cursos, administrar estudiantes y consultar o modificar matrículas requiere un JWT con rol `teacher`. El usuario `student` no puede administrar esos recursos. No existe una relación entre una cuenta de usuario y una entidad `Student`, ni endpoints de recursos propiedad de la cuenta; por eso no hay una operación de modificación o eliminación propia que pueda limitarse por dueño.
+
+Para bases de datos existentes, aplicar una sola vez [`database/migrations/20261129-add-user-role.sql`](database/migrations/20261129-add-user-role.sql) antes de desplegar código con `synchronize: false`. Para habilitar una cuenta docente, registrar primero la cuenta y ejecutar con acceso administrativo a PostgreSQL:
+
+```sql
+UPDATE users SET role = 'teacher' WHERE email = 'teacher@example.test';
+```
+
+No se acepta `role` en el DTO de registro. El token de acceso incluye `sub`, `email` y `role`; `RolesGuard` responde `403` cuando la operación no permite ese rol.
+
+### Errores y API documentada
+
+La `ValidationPipe` global rechaza propiedades no declaradas y transforma DTOs. `HttpErrorFilter` normaliza los errores HTTP; las excepciones inesperadas responden `500` sin exponer detalles internos. `TimingInterceptor` añade `X-Response-Time-Ms`. Swagger se publica en [`http://localhost:3000/docs`](http://localhost:3000/docs) en entornos distintos de producción; el contrato usa rutas versionadas bajo `/v1`, documenta JWT Bearer, DTOs, consultas y respuestas.
+
+### Pruebas
+
+```bash
+npm test
+npm run test:jest
+npm run test:e2e:stage3
+npm run lint
+npm run build
+```
+
+Jest cubre reglas de `UsersService` usando un repositorio simulado: alta, correo duplicado y conflicto por carrera de unicidad. El E2E usa HTTP real con Supertest y TypeORM `sql.js` aislado; cubre validación inválida, registro/login, `401` sin token, `403` por rol, CRUD de cursos permitido a `teacher` y el contrato Swagger. Los informes de entrega y las evidencias generadas se conservan fuera del repositorio para su presentación por separado.
+
+## Semana 15: Docker, carga y WebSocket
+
+La imagen multietapa está definida en `Dockerfile`; `.dockerignore` excluye dependencias locales, configuración secreta, pruebas y evidencias. Para levantar un entorno local reproducible con PostgreSQL, configura `.env` desde `.env.example` y ejecuta `docker compose up --build -d`. Compose habilita sincronización solo para esta base local de práctica; en producción se debe configurar `NODE_ENV=production` y preparar el esquema mediante migraciones.
+
+`npm run load:test` realiza una medición acotada de `GET /v1/` en localhost y muestra códigos HTTP y percentiles de latencia. La extensión Socket.IO escucha en `/courses` y emite `course.created` después de que un docente crea un curso autenticado. El procedimiento, límites y evidencias están en [`docs/PRUEBAS_SEMANA_15.md`](docs/PRUEBAS_SEMANA_15.md).

@@ -23,6 +23,9 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
+import { Roles } from '../auth/roles/roles.decorator.js';
+import { RolesGuard } from '../auth/roles/roles.guard.js';
+import { UserRole } from '../auth/roles/user-role.enum.js';
 import { CoursesService } from './courses.service.js';
 import { CreateCourseDto } from './dto/create-course.dto.js';
 import { CoursesQueryDto } from './dto/courses-query.dto.js';
@@ -62,7 +65,8 @@ export class CoursesController {
   }
 
   @Post()
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.TEACHER)
   @ApiBearerAuth('bearer')
   @ApiOperation({ summary: 'Crear un curso (requiere Bearer JWT).' })
   @ApiCreatedResponse({ description: 'Curso creado.', type: Course })
@@ -77,7 +81,8 @@ export class CoursesController {
   }
 
   @Patch(':id')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.TEACHER)
   @ApiBearerAuth('bearer')
   @ApiOperation({ summary: 'Actualizar parcialmente un curso (Bearer JWT).' })
   @ApiOkResponse({ description: 'Curso actualizado.', type: Course })
@@ -96,7 +101,8 @@ export class CoursesController {
   }
 
   @Delete(':id')
-  @UseGuards(JwtAuthGuard)
+  @UseGuards(JwtAuthGuard, RolesGuard)
+  @Roles(UserRole.TEACHER)
   @ApiBearerAuth('bearer')
   @ApiOperation({ summary: 'Eliminar un curso (requiere Bearer JWT).' })
   @ApiOkResponse({ description: 'Curso eliminado.', type: Course })

@@ -32,8 +32,11 @@ jobs:
       - name: Unit tests
         run: npm test
 
+      - name: Jest unit tests
+        run: npm run test:jest
+
       - name: Isolated HTTP e2e tests
-        run: npm run test:e2e:week13
+        run: npm run test:e2e:stage3
 
       - name: Build
         run: npm run build

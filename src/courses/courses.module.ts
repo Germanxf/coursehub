@@ -7,12 +7,14 @@ import { Course } from './entities/course.entity.js';
 import { COURSE_REPOSITORY } from './ports/course.repository.js';
 import { TypeOrmCourseRepository } from './adapters/typeorm-course.repository.js';
 import { UpdateCourseUseCase } from './use-cases/update-course.use-case.js';
+import { CourseEventsGateway } from './course-events.gateway.js';
 
 @Module({
   imports: [TypeOrmModule.forFeature([Course]), AuthModule],
   controllers: [CoursesController],
   providers: [
     CoursesService,
+    CourseEventsGateway,
     UpdateCourseUseCase,
     { provide: COURSE_REPOSITORY, useClass: TypeOrmCourseRepository },
   ],

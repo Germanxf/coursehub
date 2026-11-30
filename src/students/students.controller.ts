@@ -9,14 +9,18 @@ import {
   Patch,
   Post,
   Query,
+  UseGuards,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiBearerAuth,
   ApiConflictResponse,
   ApiCreatedResponse,
+  ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiTags,
+  ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import { StudentsService } from './students.service.js';
 import { CreateStudentDto } from './dto/create-student.dto.js';
@@ -25,8 +29,17 @@ import { UpdateStudentStatusDto } from './dto/update-student-status.dto.js';
 import { GetStudentsFilterDto } from './dto/get-students-filter.dto.js';
 import { Student } from './entities/student.entity.js';
 import { ParseIdPipe } from './pipes/parse-id.pipe.js';
+import { JwtAuthGuard } from '../auth/jwt-auth.guard.js';
+import { Roles } from '../auth/roles/roles.decorator.js';
+import { RolesGuard } from '../auth/roles/roles.guard.js';
+import { UserRole } from '../auth/roles/user-role.enum.js';
 
 @ApiTags('Students')
+@ApiBearerAuth('bearer')
+@ApiUnauthorizedResponse({ description: 'Falta un Bearer JWT válido.' })
+@ApiForbiddenResponse({ description: 'La operación requiere el rol teacher.' })
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(UserRole.TEACHER)
 @Controller({ path: 'students', version: '1' })
 export class StudentsController {
   constructor(private readonly studentsService: StudentsService) {}

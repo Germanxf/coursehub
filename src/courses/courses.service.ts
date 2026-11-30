@@ -1,16 +1,18 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import { Injectable, NotFoundException, Optional } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
 import { CreateCourseDto } from './dto/create-course.dto.js';
 import { Course } from './entities/course.entity.js';
 import { CoursesQueryDto } from './dto/courses-query.dto.js';
+import { CourseEventsGateway } from './course-events.gateway.js';
 
 @Injectable()
 export class CoursesService {
   // Inyectamos el repositorio para conectar con PostgreSQL y TypeORM
   constructor(
     @InjectRepository(Course) 
-    private readonly courseRepository: Repository<Course>
+    private readonly courseRepository: Repository<Course>,
+    @Optional() private readonly courseEventsGateway?: CourseEventsGateway,
   ) {}
 
   // GET: Devuelve colección paginada con items y meta
@@ -49,7 +51,9 @@ export class CoursesService {
   // POST: Crea y persiste el recurso en PostgreSQL
   async create(createCourseDto: CreateCourseDto): Promise<Course> {
     const newCourse = this.courseRepository.create(createCourseDto);
-    return await this.courseRepository.save(newCourse);
+    const savedCourse = await this.courseRepository.save(newCourse);
+    this.courseEventsGateway?.emitCourseCreated(savedCourse);
+    return savedCourse;
   }
 
   // DELETE: Elimina un curso

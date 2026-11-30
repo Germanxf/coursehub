@@ -5,6 +5,7 @@ import { AuthService } from './auth.service.js';
 import { UsersService } from '../users/users.service.js';
 import { UnauthorizedException } from '@nestjs/common';
 import bcrypt from 'bcrypt';
+import { UserRole } from './roles/user-role.enum.js';
 
 describe('AuthService', () => {
   let service: AuthService;
@@ -48,6 +49,7 @@ describe('AuthService', () => {
       mockUsersService.create.mockResolvedValue({
         id: 1,
         email: 'ana@example.com',
+        role: UserRole.STUDENT,
         passwordHash: 'hashed_password_value',
         createdAt: now,
       });
@@ -60,6 +62,7 @@ describe('AuthService', () => {
       expect(result).toEqual({
         id: 1,
         email: 'ana@example.com',
+        role: UserRole.STUDENT,
         createdAt: now,
       });
       expect(result).not.toHaveProperty('password');
@@ -81,6 +84,7 @@ describe('AuthService', () => {
       mockUsersService.findByEmailWithPassword.mockResolvedValue({
         id: 1,
         email: 'ana@example.com',
+        role: UserRole.STUDENT,
         passwordHash: hash,
         createdAt: now,
       });
@@ -96,12 +100,14 @@ describe('AuthService', () => {
         user: {
           id: 1,
           email: 'ana@example.com',
+          role: UserRole.STUDENT,
           createdAt: now,
         },
       });
       expect(mockJwtService.signAsync).toHaveBeenCalledWith({
         sub: 1,
         email: 'ana@example.com',
+        role: UserRole.STUDENT,
       });
       expect(result.user).not.toHaveProperty('password');
       expect(result.user).not.toHaveProperty('passwordHash');

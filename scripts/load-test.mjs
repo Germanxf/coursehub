@@ -17,6 +17,7 @@ if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > 10) {
 
 const target = `http://127.0.0.1:${port}/v1/`;
 const deadline = performance.now() + durationSeconds * 1000;
+const startedAt = performance.now();
 const latencies = [];
 const statusCounts = new Map();
 let errors = 0;
@@ -40,6 +41,7 @@ async function worker() {
 
 await Promise.all(Array.from({ length: concurrency }, () => worker()));
 
+const elapsedSeconds = (performance.now() - startedAt) / 1000;
 const sortedLatencies = [...latencies].sort((left, right) => left - right);
 const percentile = (fraction) =>
   sortedLatencies.length
@@ -51,9 +53,11 @@ console.log(
     {
       target,
       durationSeconds,
+      elapsedSeconds: Number(elapsedSeconds.toFixed(2)),
       concurrency,
       requestLimit: maxRequests,
       requests: started,
+      requestsPerSecond: Number((started / elapsedSeconds).toFixed(2)),
       errors,
       statuses: Object.fromEntries(statusCounts),
       latencyMs: {

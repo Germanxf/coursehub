@@ -10,6 +10,7 @@
     "build": "nest build",
     "deploy": "nest deploy",
     "docs:stage3": "node scripts/generate-stage3-report.mjs",
+    "docs:week15": "node scripts/generate-week15-report.mjs",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",
     "start:dev": "nest start --watch",

@@ -4,6 +4,7 @@ import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getRepositoryToken, TypeOrmModule } from '@nestjs/typeorm';
 import request from 'supertest';
+import { io } from 'socket.io-client';
 import type { Repository } from 'typeorm';
 import { AuthController } from '../src/auth/auth.controller.js';
 import { AuthService } from '../src/auth/auth.service.js';
@@ -15,6 +16,7 @@ import { EnrollmentsService } from '../src/enrollments/enrollments.service.js';
 import { TypeOrmCourseRepository } from '../src/courses/adapters/typeorm-course.repository.js';
 import { CoursesController } from '../src/courses/courses.controller.js';
 import { CoursesService } from '../src/courses/courses.service.js';
+import { CourseEventsGateway } from '../src/courses/course-events.gateway.js';
 import { Course } from '../src/courses/entities/course.entity.js';
 import { COURSE_REPOSITORY } from '../src/courses/ports/course.repository.js';
 import { UpdateCourseUseCase } from '../src/courses/use-cases/update-course.use-case.js';
@@ -47,6 +49,7 @@ describe('CourseHub HTTP (week 14 e2e)', () => {
         JwtAuthGuard,
         RolesGuard,
         CoursesService,
+        CourseEventsGateway,
         UpdateCourseUseCase,
         TypeOrmCourseRepository,
         {
@@ -195,6 +198,75 @@ describe('CourseHub HTTP (week 14 e2e)', () => {
       .expect(200);
 
     expect(listResponse.body.items).toEqual([]);
+  });
+
+  it('broadcasts course.created to Socket.IO clients after an authorized create', async () => {
+    await app.listen(0);
+    const address = app.getHttpServer().address();
+    if (!address || typeof address === 'string') {
+      throw new Error('Expected the test server to listen on a TCP port.');
+    }
+
+    const socket = io(`http://127.0.0.1:${address.port}/courses`, {
+      transports: ['websocket'],
+      reconnection: false,
+    });
+    const receivedEvents: unknown[] = [];
+    const onCourseCreated = (event: unknown) => receivedEvents.push(event);
+    socket.on('course.created', onCourseCreated);
+
+    try {
+      await new Promise<void>((resolve, reject) => {
+        const timeout = setTimeout(
+          () => reject(new Error('Socket.IO connection timed out.')),
+          3000,
+        );
+        socket.once('connect', () => {
+          clearTimeout(timeout);
+          resolve();
+        });
+        socket.once('connect_error', (error) => {
+          clearTimeout(timeout);
+          reject(error);
+        });
+      });
+
+      await request(app.getHttpServer())
+        .post('/v1/courses')
+        .send({ title: 'Unauthorized course', level: 'intermedio' })
+        .expect(401);
+      await new Promise((resolve) => setTimeout(resolve, 100));
+      expect(receivedEvents).toEqual([]);
+
+      const email = 'week16-teacher@example.test';
+      await registerAndLogin(email);
+      const token = await loginAsTeacher(email);
+      const eventPromise = new Promise<unknown>((resolve, reject) => {
+        const timeout = setTimeout(
+          () => reject(new Error('course.created event timed out.')),
+          3000,
+        );
+        socket.once('course.created', (event) => {
+          clearTimeout(timeout);
+          resolve(event);
+        });
+      });
+
+      const response = await request(app.getHttpServer())
+        .post('/v1/courses')
+        .set('Authorization', `Bearer ${token}`)
+        .send({ title: 'Week 16 event test', level: 'intermedio' })
+        .expect(201);
+
+      await expect(eventPromise).resolves.toEqual({
+        id: response.body.id,
+        title: 'Week 16 event test',
+        level: 'intermedio',
+      });
+      expect(receivedEvents).toHaveLength(1);
+    } finally {
+      socket.close();
+    }
   });
 
   it('documents the versioned route, bearer security and authorization responses', () => {

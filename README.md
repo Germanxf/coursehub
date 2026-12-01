@@ -418,3 +418,9 @@ Jest cubre reglas de `UsersService` usando un repositorio simulado: alta, correo
 La imagen multietapa está definida en `Dockerfile`; `.dockerignore` excluye dependencias locales, configuración secreta, pruebas y evidencias. Para levantar un entorno local reproducible con PostgreSQL, configura `.env` desde `.env.example` y ejecuta `docker compose up --build -d`. Compose habilita sincronización solo para esta base local de práctica; en producción se debe configurar `NODE_ENV=production` y preparar el esquema mediante migraciones.
 
 `npm run load:test` realiza una medición acotada de `GET /v1/` en localhost y muestra códigos HTTP y percentiles de latencia. La extensión Socket.IO escucha en `/courses` y emite `course.created` después de que un docente crea un curso autenticado. El procedimiento, límites y evidencias están en [`docs/PRUEBAS_SEMANA_15.md`](docs/PRUEBAS_SEMANA_15.md).
+
+## Semana 16: revisión técnica y defensa
+
+La lista de revisión, los tres riesgos priorizados y la corrección comprobada están en [`docs/REVISION_TECNICA_SEMANA_16.md`](docs/REVISION_TECNICA_SEMANA_16.md). La prueba e2e abre un cliente Socket.IO real, comprueba `course.created` después de un `201` docente y verifica que una petición no autenticada recibe `401` sin emitir evento. Ejecutar con `npm run test:e2e:stage3`.
+
+El guion de seis pasos, las preguntas de defensa con respuestas basadas en el código y el plan alterno de demostración están en [`docs/GUIA_DEMOSTRACION_Y_DEFENSA_SEMANA_16.md`](docs/GUIA_DEMOSTRACION_Y_DEFENSA_SEMANA_16.md). En Windows, `npm run docs:week16` genera el informe Word directamente en la carpeta Descargas.

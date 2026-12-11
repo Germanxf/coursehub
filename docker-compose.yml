@@ -4,9 +4,9 @@ services:
     environment:
       POSTGRES_DB: ${DB_NAME:-coursehub}
       POSTGRES_USER: ${DB_USER:-postgres}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-coursehub-local-only}
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      test: ['CMD-SHELL', 'pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB']
       interval: 5s
       timeout: 5s
       retries: 10
@@ -18,15 +18,29 @@ services:
     depends_on:
       database:
         condition: service_healthy
-    env_file:
-      - .env
     environment:
-      NODE_ENV: development
+      NODE_ENV: ${NODE_ENV:-development}
       PORT: 3000
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173}
       DB_HOST: database
       DB_PORT: 5432
+      DB_NAME: ${DB_NAME:-coursehub}
+      DB_USER: ${DB_USER:-postgres}
+      DB_PASSWORD: ${DB_PASSWORD:-coursehub-local-only}
+      JWT_SECRET: ${JWT_SECRET:-coursehub-local-development-secret-change-me}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-15m}
     ports:
-      - "127.0.0.1:${PORT:-3000}:3000"
+      - '127.0.0.1:${PORT:-3000}:3000'
+
+  client:
+    build:
+      context: ./client
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:3000/v1}
+    depends_on:
+      - api
+    ports:
+      - '127.0.0.1:${CLIENT_PORT:-5173}:80'
 
 volumes:
   coursehub-data:

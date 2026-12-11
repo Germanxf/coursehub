@@ -12,6 +12,7 @@
     "docs:stage3": "node scripts/generate-stage3-report.mjs",
     "docs:week15": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/generate-week15-report.ps1",
     "docs:week16": "node scripts/generate-week16-report.mjs",
+    "docs:week17": "node scripts/generate-week17-report.mjs",
     "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\"",
     "start": "nest start",
     "start:dev": "nest start --watch",

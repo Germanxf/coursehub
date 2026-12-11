@@ -20,6 +20,12 @@ async function bootstrap() {
   app.useGlobalFilters(new HttpErrorFilter());
   app.useGlobalInterceptors(new TimingInterceptor());
   const config = app.get(ConfigService);
+  app.enableCors({
+    origin: config
+      .getOrThrow<string>('CORS_ORIGINS')
+      .split(',')
+      .map((origin) => origin.trim()),
+  });
   if (config.get<string>('NODE_ENV') !== 'production') {
     const swaggerConfig = new DocumentBuilder()
       .setTitle('CourseHub API')

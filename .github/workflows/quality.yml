@@ -22,6 +22,9 @@ jobs:
         with:
           node-version: 22
           cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            client/package-lock.json
 
       - name: Install locked dependencies
         run: npm ci
@@ -40,6 +43,14 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Install client dependencies
+        run: npm ci
+        working-directory: client
+
+      - name: Typecheck and build client
+        run: npm run build
+        working-directory: client
 
       - name: Review dependency changes
         if: github.event_name == 'pull_request'

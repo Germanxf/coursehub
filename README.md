@@ -424,3 +424,70 @@ La imagen multietapa está definida en `Dockerfile`; `.dockerignore` excluye dep
 La lista de revisión, los tres riesgos priorizados y la corrección comprobada están en [`docs/REVISION_TECNICA_SEMANA_16.md`](docs/REVISION_TECNICA_SEMANA_16.md). La prueba e2e abre un cliente Socket.IO real, comprueba `course.created` después de un `201` docente y verifica que una petición no autenticada recibe `401` sin emitir evento. Ejecutar con `npm run test:e2e:stage3`.
 
 El guion de seis pasos, las preguntas de defensa con respuestas basadas en el código y el plan alterno de demostración están en [`docs/GUIA_DEMOSTRACION_Y_DEFENSA_SEMANA_16.md`](docs/GUIA_DEMOSTRACION_Y_DEFENSA_SEMANA_16.md). En Windows, `npm run docs:week16` genera el informe Word directamente en la carpeta Descargas.
+
+## Etapa 4: Cliente web y entrega integrada
+
+### Inicio local único
+
+Requisitos: Docker Desktop con Docker Compose v2 en ejecución. Desde la raíz del repositorio:
+
+```bash
+docker compose up --build -d
+```
+
+El comando inicia PostgreSQL, la API y el cliente React en contenedores. Para cerrar la solución sin borrar la base persistida: `docker compose down`. La base usa un volumen local; `docker compose down -v` elimina sus datos. Los valores por defecto de Compose son solo para desarrollo local. Se pueden personalizar copiando `.env.example` a `.env`; nunca se deben reutilizar los secretos de desarrollo en producción.
+
+URLs locales:
+
+| Servicio | URL |
+| :--- | :--- |
+| Cliente React | `http://localhost:5173` |
+| API REST v1 | `http://localhost:3000/v1` |
+| Swagger OpenAPI (solo fuera de producción) | `http://localhost:3000/docs` |
+
+El cliente usa Fetch API desde [`client/src/lib/api.ts`](client/src/lib/api.ts), React Router para las pantallas y Context API para conservar el JWT y el rol en el navegador. `CORS_ORIGINS` admite una lista separada por comas. `VITE_API_URL` configura el origen de API que se incorpora al bundle web durante su construcción.
+
+### Flujo integrado de demostración
+
+1. Abrir el catálogo en `http://localhost:5173`; la colección y el detalle se consultan desde la API real.
+2. Crear una cuenta docente desde una terminal:
+
+```powershell
+$body = @{ email = 'docente@coursehub.local'; password = 'Demo-password-2026' } | ConvertTo-Json
+Invoke-RestMethod -Method Post -Uri 'http://localhost:3000/v1/auth/register' -ContentType 'application/json' -Body $body
+```
+
+3. En una segunda terminal asignar el rol de docente en la base local:
+
+```bash
+docker compose exec database psql -U postgres -d coursehub -c "UPDATE users SET role = 'teacher' WHERE email = 'docente@coursehub.local';"
+```
+
+Si se personalizaron usuario o nombre de base en `.env`, sustituir `postgres` y `coursehub` en el comando. La API no permite elegir el rol en el registro público.
+
+4. Iniciar sesión desde la navegación del cliente con esa cuenta. La sesión se conserva tras recargar la página.
+5. Crear un curso con el botón `Nuevo curso`, abrir su ficha y comprobar el acceso directo. Iniciar sesión como `student` (o usar un JWT de student) oculta la acción de escritura; la API también protege la operación y devuelve `403` si se intenta sin permiso.
+6. Usar `API` en la navegación para abrir Swagger. El cliente muestra validaciones `400`, sesión inválida `401`, permisos `403` y curso inexistente `404` con mensajes legibles.
+
+### Ejecución sin contenedores
+
+Para desarrollo separado, iniciar PostgreSQL local, configurar `.env` desde `.env.example`, ejecutar `npm ci` en la raíz y `npm run start:dev`; en `client/`, ejecutar `npm ci` y `npm run dev`. Para un bundle web dirigido a otra API, construir con `VITE_API_URL=https://<host-api>/v1` y permitir exactamente el origen del cliente en `CORS_ORIGINS`.
+
+### Integración continua
+
+El workflow [`.github/workflows/quality.yml`](.github/workflows/quality.yml) instala las dependencias con `npm ci`, ejecuta lint, Vitest, Jest, E2E aislado y build del backend; luego instala con `npm ci` en `client/` y ejecuta el typecheck/build de Vite. Se dispara en `push` y `pull_request` hacia `main`.
+
+### Despliegue y responsabilidades
+
+El Compose incluido es una demostración local aislada en `127.0.0.1`, no una publicación pública. No hay un dominio de producción ni credenciales de un proveedor de hosting configurados en este repositorio, así que no se declara una URL pública ficticia. Para producción se requiere provisionar API, PostgreSQL y cliente con HTTPS, definir `DB_*`, `JWT_SECRET`, `JWT_EXPIRES_IN`, `CORS_ORIGINS` y `VITE_API_URL`, aplicar las migraciones antes de iniciar la API y ejecutar el workflow de CI. En producción, Swagger permanece deshabilitado por configuración.
+
+Completar con el equipo real antes de entregar; los integrantes deben poder explicar sus cambios y tener contribuciones verificables en GitHub:
+
+| Integrante | Responsabilidad a completar | Evidencia |
+| :--- | :--- | :--- |
+| [Nombre y apellido] | API NestJS, autenticación e integración de contratos | Commits / revisión técnica |
+| [Nombre y apellido] | Cliente React, sesión y flujos de usuario | Commits / demostración |
+| [Nombre y apellido] | Docker, PostgreSQL y configuración de despliegue | Commits / ejecución reproducible |
+| [Nombre y apellido] | CI, pruebas y documentación de entrega | Commits / workflow verificado |
+
+El informe detallado de la cuarta etapa se genera con `npm run docs:week17` en Windows y se guarda directamente en la carpeta Descargas, fuera del repositorio Git. Completar allí los nombres y adjuntar la evidencia local o URL pública cuando el equipo disponga de un despliegue.

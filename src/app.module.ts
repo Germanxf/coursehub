@@ -29,6 +29,7 @@ import { RequestLoggerMiddleware } from './common/middleware/request-logger.midd
       validationSchema: Joi.object({
         NODE_ENV: Joi.string().valid('development', 'test', 'production').default('development'),
         PORT: Joi.number().port().default(3000),
+        CORS_ORIGINS: Joi.string().default('http://localhost:5173'),
         DB_HOST: Joi.string().required(),
         DB_PORT: Joi.number().port().default(5432),
         DB_NAME: Joi.string().required(),
